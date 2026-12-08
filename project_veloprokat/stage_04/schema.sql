@@ -2,13 +2,60 @@
 -- Этап 4. Физическое проектирование — «Система учёта и обслуживания
 -- в велопрокате». СУБД: PostgreSQL 17, кодировка базы UTF8.
 --
--- Схема конкретизирует логическую модель этапа 3 (10 таблиц в 3NF):
+-- Схема конкретизирует логическую модель этапа 3 (14 таблиц в 3NF:
+-- 10 из сущностей ER-модели + 4 справочника значений):
 -- абстрактные типы → типы PostgreSQL, плюс индексы под частые запросы
 -- этапа 1 (П1–П5). Структура таблиц не меняется.
 -- =====================================================================
 
 DROP TABLE IF EXISTS incident, trip, subscription, bicycle, employee,
-                     phone, client, tariff, rack, station CASCADE;
+                     phone, client, tariff, rack, station,
+                     client_type, position, bicycle_condition, bicycle_status CASCADE;
+
+-- ---------------------------------------------------------------------
+-- Справочники значений (вместо CHECK IN): PK — само значение
+-- ---------------------------------------------------------------------
+
+-- Тип клиента
+CREATE TABLE client_type (
+    name         VARCHAR(20)  PRIMARY KEY,
+    description  VARCHAR(200)                 -- пояснение для оператора
+);
+
+-- Должность
+CREATE TABLE position (
+    name         VARCHAR(20)  PRIMARY KEY,
+    description  VARCHAR(200)
+);
+
+-- Состояние велосипеда
+CREATE TABLE bicycle_condition (
+    name         VARCHAR(20)  PRIMARY KEY,
+    description  VARCHAR(200)
+);
+
+-- Статус велосипеда
+CREATE TABLE bicycle_status (
+    name         VARCHAR(20)  PRIMARY KEY,
+    description  VARCHAR(200)
+);
+
+-- Начальное наполнение справочников (этап 3); новые значения — INSERT
+INSERT INTO client_type (name, description) VALUES
+    ('разовый',     'Берёт велосипед без абонемента, оплата за поездку'),
+    ('абонентский', 'Пользуется действующим абонементом');
+INSERT INTO position (name, description) VALUES
+    ('оператор',      'Оформляет выдачу и возврат, закреплён за станцией'),
+    ('администратор', 'Управляет станциями, тарифами, сотрудниками и отчётами');
+INSERT INTO bicycle_condition (name, description) VALUES
+    ('исправен',        'Можно выдавать'),
+    ('требует осмотра', 'Нужна проверка механиком перед выдачей'),
+    ('повреждён',       'Выдача запрещена до ремонта');
+INSERT INTO bicycle_status (name, description) VALUES
+    ('доступен',  'Стоит в стойке, можно выдать'),
+    ('выдан',     'Находится в активной поездке'),
+    ('в ремонте', 'Снят с выдачи на ремонт'),
+    ('списан',    'Выведен из эксплуатации, хранится для истории');
 
 -- ---------------------------------------------------------------------
 -- Справочники
@@ -49,7 +96,7 @@ CREATE TABLE client (
     patronymic         VARCHAR(50),
     birth_date         DATE         NOT NULL,
     client_type        VARCHAR(20)  NOT NULL
-                       CHECK (client_type IN ('разовый', 'абонентский')),
+                       REFERENCES client_type (name) ON UPDATE CASCADE ON DELETE RESTRICT,
     registration_date  DATE         NOT NULL DEFAULT CURRENT_DATE,
     CHECK (birth_date < registration_date)
 );
@@ -68,10 +115,12 @@ CREATE TABLE employee (
     first_name       VARCHAR(50)  NOT NULL,
     patronymic       VARCHAR(50),
     position         VARCHAR(20)  NOT NULL
-                     CHECK (position IN ('оператор', 'администратор')),
+                     REFERENCES position (name) ON UPDATE CASCADE ON DELETE RESTRICT,
     station          VARCHAR(100)
                      REFERENCES station (name) ON UPDATE CASCADE ON DELETE SET NULL,
-    CHECK (position <> 'оператор' OR station IS NOT NULL)                           -- Б10
+    -- Б10; 'оператор' — значение справочника position (PK хранится в строке,
+    -- поэтому CHECK остаётся проверкой одной строки, без подзапроса)
+    CHECK (position <> 'оператор' OR station IS NOT NULL)
 );
 
 -- ---------------------------------------------------------------------
@@ -82,9 +131,9 @@ CREATE TABLE bicycle (
     serial_number  VARCHAR(30)  PRIMARY KEY,                                        -- Б8
     model          VARCHAR(100) NOT NULL,
     condition      VARCHAR(20)  NOT NULL
-                   CHECK (condition IN ('исправен', 'требует осмотра', 'повреждён')),
+                   REFERENCES bicycle_condition (name) ON UPDATE CASCADE ON DELETE RESTRICT,
     status         VARCHAR(20)  NOT NULL
-                   CHECK (status IN ('доступен', 'выдан', 'в ремонте', 'списан')),
+                   REFERENCES bicycle_status (name) ON UPDATE CASCADE ON DELETE RESTRICT,
     station        VARCHAR(100) NOT NULL
                    REFERENCES station (name) ON UPDATE CASCADE ON DELETE RESTRICT,
     rack_number    INTEGER      NOT NULL,
