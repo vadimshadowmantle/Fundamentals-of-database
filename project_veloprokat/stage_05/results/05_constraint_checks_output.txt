@@ -1,0 +1,95 @@
+INSERT INTO bicycle VALUES ('WTU100001', 'Stels', 'исправен', 'доступен', 'Центральная', 1);
+psql:05_constraint_checks.sql:9: ERROR:  duplicate key value violates unique constraint "pk_bicycle"
+DETAIL:  Key (serial_number)=(WTU100001) already exists.
+INSERT INTO client VALUES ('К-000001', 'Дубль', 'Клиент', NULL, '1990-01-01', 'разовый', '2026-12-13');
+psql:05_constraint_checks.sql:12: ERROR:  duplicate key value violates unique constraint "pk_client"
+DETAIL:  Key (client_number)=(К-000001) already exists.
+INSERT INTO employee VALUES ('Т-0001', 'Дубль', 'Сотрудник', NULL, 'администратор', NULL);
+psql:05_constraint_checks.sql:15: ERROR:  duplicate key value violates unique constraint "pk_employee"
+DETAIL:  Key (employee_number)=(Т-0001) already exists.
+INSERT INTO bicycle_status VALUES ('доступен', 'дубль');
+psql:05_constraint_checks.sql:18: ERROR:  duplicate key value violates unique constraint "pk_bicycle_status"
+DETAIL:  Key (name)=(доступен) already exists.
+INSERT INTO trip (client, bicycle, employee) VALUES ('К-999999', 'WTU100001', 'Т-0001');
+psql:05_constraint_checks.sql:21: ERROR:  insert or update on table "trip" violates foreign key constraint "fk_trip_client"
+DETAIL:  Key (client)=(К-999999) is not present in table "client".
+INSERT INTO client VALUES ('К-000099', 'Тест', 'Тест', NULL, '1990-01-01', 'корпоративный', '2026-12-13');
+psql:05_constraint_checks.sql:24: ERROR:  insert or update on table "client" violates foreign key constraint "fk_client_type"
+DETAIL:  Key (client_type)=(корпоративный) is not present in table "client_type".
+INSERT INTO bicycle VALUES ('WTU199999', 'Stels', 'исправен', 'доступен', 'Набережная', 5);
+psql:05_constraint_checks.sql:27: ERROR:  insert or update on table "bicycle" violates foreign key constraint "fk_bicycle_rack"
+DETAIL:  Key (station, rack_number)=(Набережная, 5) is not present in table "rack".
+INSERT INTO trip (client, bicycle, employee) VALUES ('К-000001', 'WTU100007', 'Т-0003');
+psql:05_constraint_checks.sql:30: ERROR:  duplicate key value violates unique constraint "uq_trip_active_bicycle"
+DETAIL:  Key (bicycle)=(WTU100007) already exists.
+INSERT INTO trip (client, bicycle, employee) VALUES ('К-000007', 'WTU100001', 'Т-0001');
+psql:05_constraint_checks.sql:33: ERROR:  duplicate key value violates unique constraint "uq_trip_active_client"
+DETAIL:  Key (client)=(К-000007) already exists.
+INSERT INTO phone VALUES ('+7 (911) 111-22-33', 'К-000002');
+psql:05_constraint_checks.sql:36: ERROR:  duplicate key value violates unique constraint "pk_phone"
+DETAIL:  Key (number)=(+7 (911) 111-22-33) already exists.
+INSERT INTO station VALUES ('Тестовая', 'ул. Тестовая, 1', 0);
+psql:05_constraint_checks.sql:39: ERROR:  new row for relation "station" violates check constraint "chk_station_capacity"
+DETAIL:  Failing row contains (Тестовая, ул. Тестовая, 1, 0).
+INSERT INTO rack VALUES ('Вокзальная', 0, 5);
+psql:05_constraint_checks.sql:42: ERROR:  new row for relation "rack" violates check constraint "chk_rack_number"
+DETAIL:  Failing row contains (Вокзальная, 0, 5).
+INSERT INTO rack VALUES ('Вокзальная', 2, -1);
+psql:05_constraint_checks.sql:45: ERROR:  new row for relation "rack" violates check constraint "chk_rack_capacity"
+DETAIL:  Failing row contains (Вокзальная, 2, -1).
+INSERT INTO tariff VALUES ('Скидочный', -10.00, 30);
+psql:05_constraint_checks.sql:48: ERROR:  new row for relation "tariff" violates check constraint "chk_tariff_price"
+DETAIL:  Failing row contains (Скидочный, -10.00, 30).
+INSERT INTO tariff VALUES ('Вечный', 9990.00, 400);
+psql:05_constraint_checks.sql:51: ERROR:  new row for relation "tariff" violates check constraint "chk_tariff_duration"
+DETAIL:  Failing row contains (Вечный, 9990.00, 400).
+INSERT INTO client VALUES ('К-000098', 'Тест', 'Тест', NULL, '2030-01-01', 'разовый', '2026-12-13');
+psql:05_constraint_checks.sql:54: ERROR:  new row for relation "client" violates check constraint "chk_client_birth_before_registration"
+DETAIL:  Failing row contains (К-000098, Тест, Тест, null, 2030-01-01, разовый, 2026-12-13).
+INSERT INTO employee VALUES ('Т-0099', 'Тест', 'Тест', NULL, 'оператор', NULL);
+psql:05_constraint_checks.sql:57: ERROR:  new row for relation "employee" violates check constraint "chk_operator_has_station"
+DETAIL:  Failing row contains (Т-0099, Тест, Тест, null, оператор, null).
+UPDATE subscription SET renewal_count = 3 WHERE client = 'К-000004' AND renewal_count = 2;
+psql:05_constraint_checks.sql:60: ERROR:  new row for relation "subscription" violates check constraint "chk_subscription_renewals"
+DETAIL:  Failing row contains (3, К-000004, Стандарт, 2026-08-01, 2026-10-30, 3).
+INSERT INTO subscription (client, tariff, start_date, end_date) VALUES ('К-000001', 'Стандарт', '2026-12-13', '2026-12-01');
+psql:05_constraint_checks.sql:63: ERROR:  new row for relation "subscription" violates check constraint "chk_subscription_dates"
+DETAIL:  Failing row contains (11, К-000001, Стандарт, 2026-12-13, 2026-12-01, 0).
+INSERT INTO trip (client, bicycle, employee, start_time, end_time)
+VALUES ('К-000001', 'WTU100001', 'Т-0001', '2026-12-13 10:00+03', '2026-12-13 09:00+03');
+psql:05_constraint_checks.sql:67: ERROR:  new row for relation "trip" violates check constraint "chk_trip_end_after_start"
+DETAIL:  Failing row contains (25, К-000001, WTU100001, Т-0001, 2026-12-13 10:00:00+03, 2026-12-13 09:00:00+03, null).
+UPDATE trip SET fine = -100 WHERE trip_id = 1;
+psql:05_constraint_checks.sql:70: ERROR:  new row for relation "trip" violates check constraint "chk_trip_fine"
+DETAIL:  Failing row contains (1, К-000001, WTU100001, Т-0001, 2026-11-28 09:10:00+03, 2026-11-28 09:55:00+03, -100.00).
+INSERT INTO incident (bicycle, employee, description, repair_cost) VALUES ('WTU100001', 'Т-0001', 'Тест', -1);
+psql:05_constraint_checks.sql:73: ERROR:  new row for relation "incident" violates check constraint "chk_incident_repair_cost"
+DETAIL:  Failing row contains (12, WTU100001, Т-0001, 2026-12-13, Тест, -1.00).
+INSERT INTO bicycle (serial_number, condition, status, station, rack_number) VALUES ('WTU188888', 'исправен', 'доступен', 'Центральная', 1);
+psql:05_constraint_checks.sql:76: ERROR:  null value in column "model" of relation "bicycle" violates not-null constraint
+DETAIL:  Failing row contains (WTU188888, null, исправен, доступен, Центральная, 1).
+DELETE FROM station WHERE name = 'Центральная';
+psql:05_constraint_checks.sql:79: ERROR:  update or delete on table "station" violates foreign key constraint "fk_rack_station" on table "rack"
+DETAIL:  Key (name)=(Центральная) is still referenced from table "rack".
+DELETE FROM client WHERE client_number = 'К-000001';
+psql:05_constraint_checks.sql:82: ERROR:  update or delete on table "client" violates foreign key constraint "fk_subscription_client" on table "subscription"
+DETAIL:  Key (client_number)=(К-000001) is still referenced from table "subscription".
+DELETE FROM bicycle_status WHERE name = 'списан';
+psql:05_constraint_checks.sql:85: ERROR:  update or delete on table "bicycle_status" violates foreign key constraint "fk_bicycle_status" on table "bicycle"
+DETAIL:  Key (name)=(списан) is still referenced from table "bicycle".
+BEGIN;
+BEGIN
+UPDATE bicycle SET station = 'Центральная', rack_number = 3 WHERE station = 'Вокзальная';
+UPDATE 1
+DELETE FROM rack WHERE station = 'Вокзальная';
+DELETE 1
+DELETE FROM station WHERE name = 'Вокзальная';
+psql:05_constraint_checks.sql:93: ERROR:  new row for relation "employee" violates check constraint "chk_operator_has_station"
+DETAIL:  Failing row contains (Т-0005, Титов, Егор, Петрович, оператор, null).
+CONTEXT:  SQL statement "UPDATE ONLY "public"."employee" SET "station" = NULL WHERE $1::pg_catalog.text OPERATOR(pg_catalog.=) "station"::pg_catalog.text"
+ROLLBACK;
+ROLLBACK
+INSERT INTO trip (trip_id, client, bicycle, employee) VALUES (1000, 'К-000001', 'WTU100001', 'Т-0001');
+psql:05_constraint_checks.sql:97: ERROR:  cannot insert a non-DEFAULT value into column "trip_id"
+DETAIL:  Column "trip_id" is an identity column defined as GENERATED ALWAYS.
+HINT:  Use OVERRIDING SYSTEM VALUE to override.

@@ -1,0 +1,157 @@
+BEGIN;
+BEGIN
+SELECT serial_number, status, condition
+FROM bicycle
+WHERE serial_number = 'WTU100005'
+FOR UPDATE;
+ serial_number |  status  | condition 
+---------------+----------+-----------
+ WTU100005     | доступен | исправен
+(1 row)
+
+WITH issued AS (
+    UPDATE bicycle SET status = 'выдан'
+    WHERE serial_number = 'WTU100005' AND status = 'доступен' AND condition = 'исправен'
+    RETURNING serial_number
+)
+INSERT INTO trip (client, bicycle, employee)
+SELECT 'К-000003', serial_number, 'Т-0001' FROM issued
+RETURNING trip_id, client, bicycle, start_time::date AS дата;
+ trip_id |  client  |  bicycle  |    дата    
+---------+----------+-----------+------------
+      21 | К-000003 | WTU100005 | 2026-12-13
+(1 row)
+
+INSERT 0 1
+SELECT serial_number, status FROM bicycle WHERE serial_number = 'WTU100005';
+ serial_number | status 
+---------------+--------
+ WTU100005     | выдан
+(1 row)
+
+COMMIT;
+COMMIT
+BEGIN;
+BEGIN
+WITH issued AS (
+    UPDATE bicycle SET status = 'выдан'
+    WHERE serial_number = 'WTU100004' AND status = 'доступен' AND condition = 'исправен'
+    RETURNING serial_number
+)
+INSERT INTO trip (client, bicycle, employee)
+SELECT 'К-000005', serial_number, 'Т-0001' FROM issued
+RETURNING trip_id;
+ trip_id 
+---------
+(0 rows)
+
+INSERT 0 0
+COMMIT;
+COMMIT
+BEGIN;
+BEGIN
+SELECT trip_id, client, bicycle, start_time FROM trip
+WHERE bicycle = 'WTU100002' AND end_time IS NULL;
+ trip_id |  client  |  bicycle  |       start_time       
+---------+----------+-----------+------------------------
+      18 | К-000004 | WTU100002 | 2026-12-13 09:15:00+03
+(1 row)
+
+UPDATE trip SET end_time = now(), fine = 800.00
+WHERE bicycle = 'WTU100002' AND end_time IS NULL
+RETURNING trip_id, end_time IS NOT NULL AS закрыта, fine;
+ trip_id | закрыта |  fine  
+---------+---------+--------
+      18 | t       | 800.00
+(1 row)
+
+UPDATE 1
+INSERT INTO incident (bicycle, employee, description, repair_cost)
+VALUES ('WTU100002', 'Т-0004', 'Сломан замок седла при возврате', NULL)
+RETURNING incident_id, bicycle, incident_date;
+ incident_id |  bicycle  | incident_date 
+-------------+-----------+---------------
+          11 | WTU100002 | 2026-12-13
+(1 row)
+
+INSERT 0 1
+UPDATE bicycle
+SET status = 'в ремонте', condition = 'повреждён', station = 'Набережная', rack_number = 1
+WHERE serial_number = 'WTU100002'
+RETURNING serial_number, status, condition, station, rack_number;
+ serial_number |  status   | condition |  station   | rack_number 
+---------------+-----------+-----------+------------+-------------
+ WTU100002     | в ремонте | повреждён | Набережная |           1
+(1 row)
+
+UPDATE 1
+COMMIT;
+COMMIT
+SELECT serial_number, status, condition FROM bicycle WHERE serial_number = 'WTU100013';
+ serial_number |  status   |    condition    
+---------------+-----------+-----------------
+ WTU100013     | в ремонте | требует осмотра
+(1 row)
+
+UPDATE bicycle SET status = 'доступен', condition = 'исправен'
+WHERE serial_number = 'WTU100013'
+RETURNING serial_number, status, condition;
+ serial_number |  status  | condition 
+---------------+----------+-----------
+ WTU100013     | доступен | исправен
+(1 row)
+
+UPDATE 1
+SELECT s.subscription_number, s.end_date, s.renewal_count, t.duration_days
+FROM subscription s JOIN tariff t ON t.name = s.tariff
+WHERE s.client = 'К-000007' AND s.end_date >= CURRENT_DATE;
+ subscription_number |  end_date  | renewal_count | duration_days 
+---------------------+------------+---------------+---------------
+                   6 | 2026-12-16 |             0 |            30
+(1 row)
+
+UPDATE subscription s
+SET end_date = s.end_date + t.duration_days,
+    renewal_count = s.renewal_count + 1
+FROM tariff t
+WHERE t.name = s.tariff
+  AND s.client = 'К-000007' AND s.end_date >= CURRENT_DATE
+RETURNING s.subscription_number, s.end_date, s.renewal_count;
+ subscription_number |  end_date  | renewal_count 
+---------------------+------------+---------------
+                   6 | 2027-01-15 |             1
+(1 row)
+
+UPDATE 1
+SELECT serial_number, station, rack_number, status FROM bicycle WHERE serial_number = 'WTU100015';
+ serial_number |   station   | rack_number |  status  
+---------------+-------------+-------------+----------
+ WTU100015     | Центральная |           3 | доступен
+(1 row)
+
+UPDATE bicycle SET station = 'Вокзальная', rack_number = 1
+WHERE serial_number = 'WTU100015' AND status = 'доступен'
+RETURNING serial_number, station, rack_number;
+ serial_number |  station   | rack_number 
+---------------+------------+-------------
+ WTU100015     | Вокзальная |           1
+(1 row)
+
+UPDATE 1
+SELECT c.client_number,
+       (SELECT COUNT(*) FROM trip t WHERE t.client = c.client_number)         AS поездок,
+       (SELECT COUNT(*) FROM subscription s WHERE s.client = c.client_number) AS абонементов
+FROM client c WHERE c.client_number = 'К-000012';
+ client_number | поездок | абонементов 
+---------------+---------+-------------
+ К-000012      |       0 |           0
+(1 row)
+
+DELETE FROM client WHERE client_number = 'К-000012'
+RETURNING client_number, last_name;
+ client_number | last_name 
+---------------+-----------
+ К-000012      | Зайцева
+(1 row)
+
+DELETE 1
